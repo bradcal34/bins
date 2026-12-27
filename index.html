@@ -46,7 +46,11 @@ figure img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
 <main>
  <h1>Storage bins</h1>
  <div id="msg" role="status">Loading…</div>
- <button class="main" id="signin" hidden>Sign in with Google</button>
+ <form class="col" id="signin" hidden>
+  <label>Email<input id="user" autocomplete="username" autocapitalize="none" required></label>
+  <label>Password<input id="pass" type="password" autocomplete="current-password" required></label>
+  <button class="main">Sign in</button>
+ </form>
  <section id="list" class="col" hidden>
   <input id="q" type="search" placeholder="Search: Christmas lights, tools, A-01" aria-label="Search bins">
   <div class="row" id="filters"></div>
@@ -67,7 +71,7 @@ figure img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({
@@ -191,7 +195,11 @@ function printLabels(list){
 $("print").onclick=()=>{if(dirty)return say("Tap Save bin first, then print.");printLabels([{code:draft.code,location:$("loc").value,name:$("name").value.trim()}])};
 $("printall").onclick=()=>{const list=shown();if(list.length)printLabels(list);else say("No bins to print.")};
 
-$("signin").onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>say("Sign-in didn't finish ("+e.code+"). Open this page in Safari, Chrome or Edge and try again."));
+$("signin").onsubmit=async e=>{
+ e.preventDefault();say("Signing in…");
+ try{await signInWithEmailAndPassword(auth,(u=>u.includes("@")?u:u+"@bins.example")($("user").value.trim().toLowerCase()),$("pass").value);$("pass").value=""}
+ catch(err){say(err.code==="auth/invalid-credential"?"Wrong email or password.":"Sign-in didn't work ("+err.code+").")}
+};
 $("signout").onclick=()=>signOut(auth);
 onAuthStateChanged(auth,user=>{
  unsub?.();unsub=null;bins=[];loaded=false;draft=null;view(false);$("list").hidden=true;
@@ -202,7 +210,7 @@ onAuthStateChanged(auth,user=>{
   bins=s.docs.map(d=>d.data()).sort((a,b)=>a.code.localeCompare(b.code));
   if(!loaded){loaded=true;say("");$("list").hidden=false;route()}else if(!draft)renderList();
  },e=>{
-  say(e.code==="permission-denied"?user.email+" isn't allowed yet. Check the database rules.":"Can't reach the database. Reload to try again.");
+  say(e.code==="permission-denied"?"This login isn't allowed yet. Check the database rules.":"Can't reach the database. Reload to try again.");
   const out=el("button",null,"Sign out");out.onclick=()=>signOut(auth);$("msg").append(" ",out);
  });
 });
